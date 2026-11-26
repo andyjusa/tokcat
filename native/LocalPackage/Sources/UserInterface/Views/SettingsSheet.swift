@@ -99,15 +99,6 @@ struct SettingsSheet: View {
 
     // MARK: - Plan source (shown for the plan_percent tray mode)
 
-    // Mirror of PLAN_PROVIDER_OPTIONS in SettingsPanel.tsx.
-    private static let planProviderOptions: [(PlanProvider, String)] = [
-        (.auto, "Auto — most constrained"),
-        (.claude, "Claude"),
-        (.codex, "Codex"),
-        (.grok, "Grok"),
-        (.cursor, "Cursor"),
-    ]
-
     /// Snapshots for plan-capable providers that actually have windows right
     /// now. Drives which providers are selectable and which windows can be
     /// pinned. An agent withheld from the limits surface is dropped: the tray
@@ -145,13 +136,14 @@ struct SettingsSheet: View {
     private var planSection: some View {
         VStack(alignment: .leading, spacing: 6) {
             section(label: "Plan source") {
-                ForEach(Self.planProviderOptions, id: \.0) { provider, label in
+                ForEach(PlanProvider.allCases, id: \.self) { provider in
                     // Specific providers are only selectable once their
                     // quota has loaded; Auto is always available.
                     let available = provider == .auto
                         || planSnapshots[provider.rawValue] != nil
                     disableableRadioRow(
-                        label: label,
+                        label: provider == .auto ? "Auto — most constrained"
+                            : planProviderLabels[provider.rawValue] ?? provider.rawValue,
                         meta: available ? nil : "no data yet",
                         active: store.settings.planProvider == provider,
                         disabled: !available
@@ -287,7 +279,7 @@ struct SettingsSheet: View {
 
             Text("Token counts are the last \(DashboardStore.recentWindowDays) "
                  + "days. Usage covers the token chart, its totals and the "
-                 + "streaks; limits covers the OAuth quota tile. An agent "
+                 + "streaks; limits covers the plan quota tile. An agent "
                  + "switched off loses both, and its tab with them.")
                 .font(.system(size: 10))
                 .foregroundStyle(.tertiary)

@@ -3,7 +3,7 @@ import Combine
 import DataSource
 import Foundation
 
-// OAuth quota store — the native home of what the Tauri app split between
+// Agent quota store — the native home of what the Tauri app split between
 // spawn_refresh_loop (30-minute agent-usage emits), useAgentUsage.ts (the
 // popover staleness top-up), and the set_cursor_usage_enabled command.
 //
@@ -14,9 +14,8 @@ import Foundation
 public final class QuotaStore: ObservableObject {
     /// How stale the snapshot may be when the popover opens before we
     /// re-fetch. Mirrors POPOVER_MAX_AGE_MS in useAgentUsage.ts: five
-    /// minutes, because a full refresh is four upstream calls plus three
-    /// subprocess spawns, and the 30-minute cadence must keep meaning
-    /// something during an active session.
+    /// minutes, because a full refresh can make several network calls and
+    /// launch subprocesses, even during an active session.
     public static let staleAfterSeconds: TimeInterval = 5 * 60
     /// REFRESH_SECS — the backend refresh cadence.
     private static let autoRefreshInterval: TimeInterval = 30 * 60
@@ -28,7 +27,7 @@ public final class QuotaStore: ObservableObject {
 
     // MARK: - Published state
 
-    /// The latest OAuth quota payload; nil until the first fetch lands.
+    /// The latest quota payload; nil until the first fetch lands.
     @Published public private(set) var payload: AgentUsagePayload?
     /// Wall-clock time of the newest payload (parsed from its own
     /// `generatedAt`, so machine sleep counts toward staleness).
@@ -48,7 +47,7 @@ public final class QuotaStore: ObservableObject {
     var pendingUserRefresh = false
 
     /// The provider fan-out, injectable so the refresh state machine can be
-    /// tested without four upstream calls. Production never replaces it; it
+    /// tested without upstream calls. Production never replaces it; it
     /// is not public, so nothing outside this module can.
     var runProviders: @Sendable () async -> AgentUsagePayload = {
         await AgentQuota.run()
@@ -85,7 +84,7 @@ public final class QuotaStore: ObservableObject {
 
     // MARK: - Refresh
 
-    /// Run the four providers concurrently off-main and publish the result.
+    /// Run the providers concurrently off-main and publish the result.
     ///
     /// Best-effort: a call while a fetch is in flight is dropped, which is
     /// what the automatic callers want. Use `refreshNow()` for a press the

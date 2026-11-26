@@ -1,7 +1,7 @@
 import DataSource
 import SwiftUI
 
-// Port of src/components/AgentLimitsCard.tsx: per-agent OAuth quota tiles.
+// Per-agent quota tiles based on src/components/AgentLimitsCard.tsx.
 //
 // The card is a pure view: the orchestrator passes the dashboard's client
 // list, the latest AgentUsagePayload (QuotaStore.payload) and the set of
@@ -14,7 +14,7 @@ struct AgentLimitsCard: View {
     /// Clients with tokens flowing right now (drives the "Live" status).
     var liveClientIds: Set<String> = []
     var title: String = "Agent limits"
-    var note: String = "OAuth quota"
+    var note: String = "Plan quota"
     /// Client tabs show only their own agent; the overview also folds in
     /// agents that report quota but have no local logs yet.
     var includeUnlistedAgents: Bool = true
@@ -23,14 +23,14 @@ struct AgentLimitsCard: View {
     /// used to correct the empty state when everything is hidden.
     var hiddenAgentNames: [String] = []
 
-    /// Placeholder rows while OAuth quota is loading; real windows come from
-    /// the providers (mirror of LIMIT_ROWS in AgentLimitsCard.tsx:21-31).
+    /// Placeholder rows while quota is loading. Providers supply the real windows.
     private static let limitRows: [String: [String]] = [
         "codex": ["Session", "Weekly"],
         "claude": ["Session", "Weekly"],
         "gemini": ["Pro", "Flash"],
         "grok": ["Monthly"],
         "cursor": ["Cursor Models", "Other Models"],
+        "antigravity": ["Gemini Weekly", "Gemini Session", "Claude/GPT Weekly", "Claude/GPT Session"],
     ]
 
     private var snapshots: [String: AgentUsageSnapshot] {

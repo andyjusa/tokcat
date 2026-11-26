@@ -56,12 +56,16 @@ private final class OutputBuffer: @unchecked Sendable {
 func outputWithTimeout(
     _ executable: String,
     _ arguments: [String],
-    timeout: TimeInterval
+    timeout: TimeInterval,
+    environment: [String: String]? = nil,
+    workingDirectory: URL? = nil
 ) -> Result<SubprocessOutcome, QuotaError> {
     let deadline = Date().addingTimeInterval(timeout)
     let process = Process()
     process.executableURL = URL(fileURLWithPath: executable)
     process.arguments = arguments
+    process.environment = environment
+    process.currentDirectoryURL = workingDirectory
     process.standardInput = FileHandle.nullDevice
     let stdout = Pipe()
     process.standardOutput = stdout

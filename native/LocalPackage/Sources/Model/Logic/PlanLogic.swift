@@ -87,7 +87,7 @@ public enum PlanLogic {
                                         plan: PlanSelection = .default,
                                         now: Date = Date()) -> String {
         if mode == .hidden { return "" }
-        // Plan percentage comes from OAuth quota, not the local token stats,
+        // Plan percentage comes from the quota snapshot, not the local token stats,
         // so it is resolved before the `stats == nil` guard the token/cost
         // modes depend on.
         if mode == .planPercent {

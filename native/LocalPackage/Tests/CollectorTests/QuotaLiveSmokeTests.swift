@@ -8,7 +8,7 @@ import Testing
 //
 //   TOKCAT_LIVE_SMOKE=1 swift test --filter QuotaLiveSmokeTests
 //
-// Hits the real Claude/Codex quota endpoints with this machine's own
+// Requests real Claude, Codex, and Antigravity quota with this machine's own
 // credentials and prints a redacted summary (identity/plan/window count —
 // never token values). The Codex call is skipped when auth.json's
 // last_refresh is over 8 days old, because fetching would then trigger the
@@ -67,5 +67,13 @@ private func describeSnapshot(_ name: String, _ snapshot: AgentUsageSnapshot) {
         describeSnapshot("codex", snapshot)
         #expect(snapshot.error == nil)
         #expect(!snapshot.windows.isEmpty || snapshot.credits != nil)
+    }
+
+    @Test(.enabled(if: liveSmokeEnabled, "set TOKCAT_LIVE_SMOKE=1 to run"))
+    func antigravityLive() throws {
+        let snapshot = try #require(AntigravityQuotaProvider.fetch(), "Install and sign in to agy first")
+        describeSnapshot("antigravity", snapshot)
+        #expect(snapshot.error == nil)
+        #expect(!snapshot.windows.isEmpty)
     }
 }

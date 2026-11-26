@@ -25,6 +25,7 @@ public enum PlanProvider: String, Sendable, Codable, CaseIterable {
     case codex
     case grok
     case cursor
+    case antigravity
 }
 
 public enum PlanDisplayMode: String, Sendable, Codable, CaseIterable {
@@ -35,12 +36,12 @@ public enum PlanDisplayMode: String, Sendable, Codable, CaseIterable {
 // Providers that expose a plan/quota cap, so a "% used / % left" is
 // meaningful. Purely log-parsed clients (gemini, copilot, …) only report
 // cumulative tokens and are intentionally excluded.
-public let planCapableProviders: [String] = ["claude", "codex", "grok", "cursor"]
+public let planCapableProviders: [String] = PlanProvider.allCases.filter { $0 != .auto }.map(\.rawValue)
 
 // Clients the Agent limits card gives a tile to before any snapshot arrives,
 // so a signed-out or erroring provider still has a visible place to report
 // from. Anything else only earns a tile while it is actually reporting quota.
-public let quotaTileProviders: [String] = ["claude", "codex", "gemini", "grok", "cursor"]
+public let quotaTileProviders: [String] = ["claude", "codex", "gemini", "grok", "cursor", "antigravity"]
 
 // Short labels shown in the (text-only) menubar title.
 public let planProviderLabels: [String: String] = [
@@ -48,11 +49,12 @@ public let planProviderLabels: [String: String] = [
     "codex": "Codex",
     "grok": "Grok",
     "cursor": "Cursor",
+    "antigravity": "Antigravity",
 ]
 
 /// Which dashboard surfaces an agent appears on. The two surfaces answer
 /// different questions — "what did I spend" (the usage chart and the totals
-/// it feeds) and "how much of my plan is left" (the OAuth quota tile) — and
+/// it feeds) and "how much of my plan is left" (the quota tile) — and
 /// an agent can be worth watching in one and pure noise in the other: a
 /// provider whose quota endpoint keeps erroring still has real token history,
 /// and a quota-only agent has no history at all.
