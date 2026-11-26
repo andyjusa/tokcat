@@ -162,7 +162,7 @@ import Testing
     }
 
     @Test func metricsMatchTheTooltipBox() {
-        #expect(TooltipMetrics.width == 190)
-        #expect(TooltipMetrics.contentWidth == 174)
+        #expect(TooltipMetrics.width == 196)
+        #expect(TooltipMetrics.contentWidth == 180)
     }
 }

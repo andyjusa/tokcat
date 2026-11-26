@@ -16,6 +16,7 @@ import Foundation
 // Cursor:       no local ledger — Model's CursorLiveProvider diffs
 //               GetAggregatedUsageEvents and calls `ingest`.
 // Aside:        ~/.aside/u/<account>/sessions/**/messages.jsonl
+// Antigravity:  ~/.gemini/antigravity{,-cli}/brain/<id>/.system_generated/logs/transcript.jsonl
 
 let tailClientClaude = "claude-code"
 let tailClientCodex = "codex-cli"
@@ -23,6 +24,7 @@ let tailClientHermes = "hermes"
 let tailClientGrok = "grok"
 let tailClientOmp = "omp"
 let tailClientAside = "aside"
+let tailClientAntigravity = "antigravity"
 let eventWindowSecs: Int64 = 3600  // EVENT_WINDOW_SECS (:26)
 let coldScanLookbackSecs: Int64 = 6 * 3600  // COLD_SCAN_LOOKBACK_SECS (:27)
 /// A file touched this recently is re-stat'd on every tick even when its
@@ -37,6 +39,7 @@ enum TailClientKind: Equatable, Sendable {
     case grok
     case omp
     case aside
+    case antigravity
 }
 
 /// One usage delta in the live event ring (usage_tail.rs:36-52).
@@ -280,6 +283,12 @@ public actor UsageTailer {
                     if client == .aside, entry.name != "messages.jsonl" {
                         continue
                     }
+                    // Antigravity log dirs hold transcript.jsonl alongside
+                    // transcript_full.jsonl (untruncated mirror); tail only
+                    // the compact transcript to avoid double-counting.
+                    if client == .antigravity, entry.name != "transcript.jsonl" {
+                        continue
+                    }
                     let path = joinPath(dir, entry.name)
                     if !isFullScan { walked.insert(path) }
                     added += processFile(
@@ -419,6 +428,8 @@ public actor UsageTailer {
                 recorded = parseOmpLine(path: path, raw: trimmed)
             case .aside:
                 recorded = parseAsideLine(raw: trimmed)
+            case .antigravity:
+                recorded = parseAntigravityLine(path: path, raw: trimmed)
             }
             if recorded { added += 1 }
             consumed += UInt64(chunk.count)
@@ -726,6 +737,47 @@ public actor UsageTailer {
             dedupKey: responseId.isEmpty ? "" : "aside:\(responseId)")
     }
 
+    // MARK: - Antigravity lines
+
+    /// Antigravity transcript entries (`transcript.jsonl`). Each
+    /// `PLANNER_RESPONSE` line carries per-call token counts (non-cumulative,
+    /// with `input_tokens` already excluding `cache_read_tokens`).
+    private func parseAntigravityLine(path: String, raw: [UInt8]) -> Bool {
+        guard let value = JSONValue.parse(Data(raw)) else { return false }
+        guard value["type"]?.asString == "PLANNER_RESPONSE" else { return false }
+
+        let input = max(strictI64(value["input_tokens"]) ?? 0, 0)
+        let output = max(strictI64(value["output_tokens"]) ?? 0, 0)
+        let cacheRead = max(strictI64(value["cache_read_tokens"]) ?? 0, 0)
+        let cacheWrite = max(strictI64(value["cache_write_tokens"]) ?? 0, 0)
+        if input + output + cacheRead + cacheWrite <= 0 { return false }
+
+        let model = tailNormalizeModel(value["model"]?.asString ?? "unknown")
+        let tsMs: Int64
+        if let iso = value["created_at"]?.asString ?? value["timestamp"]?.asString,
+           let parsed = rfc3339ToTimestampMs(iso)
+        {
+            tsMs = parsed
+        } else {
+            tsMs = now()
+        }
+
+        let dedupKey: String
+        if let convId = antigravityConversationId(path),
+           let stepIndex = strictI64(value["step_index"])
+        {
+            dedupKey = "antigravity:\(convId):\(stepIndex)"
+        } else {
+            dedupKey = ""
+        }
+
+        return pushEvent(
+            UsageEvent(tsMs: tsMs, client: tailClientAntigravity, agent: "main",
+                       model: model, input: input, output: output,
+                       cacheRead: cacheRead, cacheWrite: cacheWrite),
+            dedupKey: dedupKey)
+    }
+
     // MARK: - Hermes (usage_tail.rs:543-634)
 
     /// Open the Hermes state DB and diff against the previous snapshot to
@@ -936,6 +988,13 @@ public actor UsageTailer {
             for root in asideSessionRoots(in: [joinPath(sim, ".aside")]) {
                 out.append((root, .aside))
             }
+            let simGemini = joinPath(sim, ".gemini")
+            for root in antigravityLogRoots(in: [
+                joinPath(simGemini, "antigravity"),
+                joinPath(simGemini, "antigravity-cli"),
+            ]) {
+                out.append((root, .antigravity))
+            }
             return out
         }
 
@@ -971,6 +1030,10 @@ public actor UsageTailer {
         // Aside: one sessions root per signed-in account.
         for root in asideSessionRoots() {
             out.append((root, .aside))
+        }
+        // Antigravity: per-conversation log directories across desktop + CLI.
+        for root in antigravityLogRoots() {
+            out.append((root, .antigravity))
         }
         return out
     }

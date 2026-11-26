@@ -371,7 +371,7 @@ struct TooltipSegmentRows: View {
 /// budget test in UserInterfaceTests measures the same box and the same font
 /// the view draws, instead of a copy of the numbers that can drift from it.
 enum TooltipMetrics {
-    static let width: CGFloat = 190
+    static let width: CGFloat = 196
     static let padding: CGFloat = 8
     /// Gap between the label, tokens and cost columns.
     ///

@@ -43,6 +43,7 @@ public enum UsageGraph {
         // Swift-only (no Rust counterpart); kept out of the parity rosters.
         ("omp", OmpParser.parse),
         ("aside", AsideParser.parse),
+        ("antigravity", AntigravityParser.parse),
     ]
 
     /// Port of run(): parse, optionally filter to a year, aggregate.
