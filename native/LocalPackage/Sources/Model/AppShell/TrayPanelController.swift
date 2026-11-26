@@ -37,7 +37,10 @@ public final class TrayPanelController: NSObject, NSWindowDelegate {
             defer: true
         )
         panel.level = .popUpMenu
-        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
+        // A fullscreen space owned by another app must also admit the panel.
+        panel.collectionBehavior = [
+            .canJoinAllSpaces, .canJoinAllApplications, .fullScreenAuxiliary, .stationary,
+        ]
         panel.isOpaque = false
         panel.backgroundColor = .clear
         panel.hasShadow = true
